@@ -42,7 +42,7 @@ Web 页面（`/`）：OCR / ASR / 翻译 / 大模型对话 / **系统信息** �
 |---|---|
 | `stack/` | podman-compose 编排：网关、OCR、ASR、翻译、llama.cpp（`llm/`）、`sysinfo/`，以及一键部署脚本 `deploy.sh` |
 | `strata/` | Strata 运行时脚本：GPU 直通参数、无审核版启动/准备脚本、基准测试脚本、功耗限制 unit |
-| `scripts/` | `render-gateway-conf.sh`：由模板渲染含密钥的 nginx.conf（密钥不入库） |
+| `scripts/` | `download-models.sh`：模型下载（断点续传、字节数校验）；`render-gateway-conf.sh`：渲染含密钥的 nginx.conf（密钥不入库） |
 | `docs/BENCHMARKS.md` | **上下文大小 / token 速度 / 硬件占用**的全部实测数据 |
 | `docs/DEPLOY_LESSONS.md` | 每条「现象 → 根因 → 解法」的踩坑记录（镜像源、Paddle/LibreTranslate、GPU 直通、GGUF 分卷、nginx、systemd…） |
 | `docs/STRATA_UNCENSORED.md` | 在 Strata 上跑无审核 Qwen4-35B-A3B 的转换与部署配方 |
@@ -60,6 +60,9 @@ export HOST=<目标主机 IP> TARGET_USER=<有 sudo 的用户> SSHPASS=<密码> 
 # 2) 渲染网关配置（含密钥，生成后同步到目标机 /opt/ai-stack/gateway/nginx.conf）
 HOST_IP=<目标主机 IP> GATEWAY_KEY=$(openssl rand -hex 16) STRATA_KEY=<Strata Key> SYSINFO_KEY=$(openssl rand -hex 24) \
   scripts/render-gateway-conf.sh
+
+# 2.5) 下载模型（不随仓库分发；国内加 HF_ENDPOINT=https://hf-mirror.com；--list 只看清单）
+HF_ENDPOINT=https://hf-mirror.com DEST=/opt/strata/unc scripts/download-models.sh uncensored   # ≈ 43GB
 
 # 3) 想要更快 + 无审核 + 视觉：按 docs/STRATA_UNCENSORED.md 准备文件并 `bash strata/run_uncensored.sh`
 # 4) 系统信息服务：stack/sysinfo/ → /opt/ai-stack/sysinfo/，装 ai-sysinfo.service

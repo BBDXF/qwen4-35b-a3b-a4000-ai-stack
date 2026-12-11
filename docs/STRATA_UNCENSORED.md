@@ -17,6 +17,8 @@ Strata 的 Qwen4 GGUF 路径（形态 `q4_lite`）不能直接读 llama.cpp 布�
 
 ## 所需文件
 
+一键下载：`HF_ENDPOINT=https://hf-mirror.com DEST=/opt/strata/unc scripts/download-models.sh uncensored`（≈43GB；断点续传、精确字节数校验；`--list` 仅列清单；`llamacpp`/`censored`/`vision` 模式见脚本头部）。文件明细：
+
 - `AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF`：`...-AD-IQ3_S-00001-of-00002.gguf`（19,568,091,424 字节）、`...-00002-of-00002.gguf`（11,520,258,240 字节）、`mmproj-Qwen4-35B-A3B-F16.gguf`（899,283,104 字节，视觉）
 - PLE 替代：Unsloth `Qwen4-35B-A3B-UD-IQ3_XXS-00002-of-00002.gguf`（11,520,258,240 字节；与 AtomicChat shard2 同尺寸，内容为 IQ4_NL 的同一张表）
 - 国内网络用 `https://hf-mirror.com/...resolve/main/...` 下载并**校验精确字节数**（`curl -C -` 断点续传）
