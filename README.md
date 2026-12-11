@@ -53,7 +53,8 @@ Web 页面（`/`）：OCR / ASR / 翻译 / 大模型对话 / **系统信息** �
 前提：Linux + Podman（rootful）+ podman-compose；NVIDIA 驱动已装；一块 16GB 左右的 NVIDIA 卡。
 
 ```bash
-# 1) OCR / ASR / 翻译 / 网关（llama.cpp 后端可选；deploy.sh 会下载约 30GB 的 GGUF 到目标机）
+# 1) OCR / ASR / 翻译 / 网关（默认不含 LLM，LLM 见第 3 步；需 llama.cpp 对照时：取消 compose 中 llm 注释，
+#    并 WITH_LLAMACPP=1 ./stack/deploy.sh up，会额外下载约 31GB）
 export HOST=<目标主机 IP> TARGET_USER=<有 sudo 的用户> SSHPASS=<密码>   # 建议改成密钥登录
 ./stack/deploy.sh up && ./stack/deploy.sh status
 
