@@ -127,17 +127,29 @@
 </header>
 
 <nav class="tabs" role="tablist" aria-label="服务接口">
-  <button role="tab" id="tab-ocr"       aria-controls="panel-ocr"       aria-selected="true"  tabindex="0">OCR 识别</button>
+  <button role="tab" id="tab-sysinfo"   aria-controls="panel-sysinfo"   aria-selected="true"  tabindex="0">系统信息</button>
+  <button role="tab" id="tab-ocr"       aria-controls="panel-ocr"       aria-selected="false" tabindex="-1">OCR 识别</button>
   <button role="tab" id="tab-asr"       aria-controls="panel-asr"       aria-selected="false" tabindex="-1">ASR 语音</button>
   <button role="tab" id="tab-translate" aria-controls="panel-translate" aria-selected="false" tabindex="-1">翻译</button>
   <button role="tab" id="tab-chat"      aria-controls="panel-chat"      aria-selected="false" tabindex="-1">大模型对话</button>
-  <button role="tab" id="tab-sysinfo"   aria-controls="panel-sysinfo"   aria-selected="false" tabindex="-1">系统信息</button>
 </nav>
 
 <main>
 
   <!-- OCR -->
-  <section class="card" role="tabpanel" id="panel-ocr" aria-labelledby="tab-ocr" tabindex="0">
+  <!-- 系统信息 -->
+  <section class="card" role="tabpanel" id="panel-sysinfo" aria-labelledby="tab-sysinfo" tabindex="0">
+    <h2>系统信息 <span class="badge">实时</span></h2>
+    <p class="desc">大模型 token 统计 + CPU / 内存 / GPU / 磁盘 —— 每次打开此页签自动采集。接口：<a class="api" href="/sysinfo" target="_blank">GET /sysinfo</a> · <a class="api" href="/llm/metrics" target="_blank">GET /llm/metrics</a>（统计自引擎启动起累计，重启清零）</p>
+    <div class="sys-toolbar">
+      <button id="sysRefresh">刷新</button>
+      <button id="sysAuto" aria-pressed="false">自动刷新 (5s)：关</button>
+      <span id="sysState" class="sys-state" aria-live="polite"></span>
+    </div>
+    <div id="sysBody"></div>
+  </section>
+
+  <section class="card" role="tabpanel" id="panel-ocr" aria-labelledby="tab-ocr" tabindex="0" hidden>
     <h2>OCR 文字识别</h2>
     <p class="desc">PP-OCR（中英混排 / 竖排 / 表格截图均可）。接口：<a class="api" href="/ocr/" target="_blank">POST /ocr/ocr</a></p>
     <div class="row">
@@ -194,18 +206,6 @@
       <button onclick="clearChat()" style="background:#3a4152;border-color:#3a4152">清空</button>
       <span id="chatStatus" class="muted"></span>
     </div>
-  </section>
-
-  <!-- 系统信息 -->
-  <section class="card" role="tabpanel" id="panel-sysinfo" aria-labelledby="tab-sysinfo" tabindex="0" hidden>
-    <h2>系统信息 <span class="badge">实时</span></h2>
-    <p class="desc">CPU / 内存 / GPU / 磁盘 —— 每次打开此页签自动采集。接口：<a class="api" href="/sysinfo" target="_blank">GET /sysinfo</a></p>
-    <div class="sys-toolbar">
-      <button id="sysRefresh">刷新</button>
-      <button id="sysAuto" aria-pressed="false">自动刷新 (5s)：关</button>
-      <span id="sysState" class="sys-state" aria-live="polite"></span>
-    </div>
-    <div id="sysBody"></div>
   </section>
 
 </main>
@@ -387,11 +387,11 @@ window.addEventListener('paste', e => {
 });
 
 /* ---------- 页签路由（hash 深链：#ocr #asr #translate #chat #sysinfo） ---------- */
-const TAB_IDS = ['ocr','asr','translate','chat','sysinfo'];
-let currentTab = 'ocr';
+const TAB_IDS = ['sysinfo','ocr','asr','translate','chat'];
+let currentTab = 'sysinfo';
 
 function showTab(id) {
-  if (!TAB_IDS.includes(id)) id = 'ocr';
+  if (!TAB_IDS.includes(id)) id = 'sysinfo';
   currentTab = id;
   for (const t of TAB_IDS) {
     const on = t === id;
@@ -412,7 +412,7 @@ function showTab(id) {
 
 window.addEventListener('hashchange', () => {
   const id = location.hash.slice(1);
-  if (id !== currentTab) showTab(TAB_IDS.includes(id) ? id : 'ocr');
+  if (id !== currentTab) showTab(TAB_IDS.includes(id) ? id : 'sysinfo');
 });
 
 // 方向键 / Home / End 切换页签（roving tabindex）
@@ -629,6 +629,40 @@ function diskCard(disks) {
   return card;
 }
 
+const nf = n => isNum(n) ? Math.round(n).toLocaleString('en-US') : '—';
+function fmtDur(ms) { if (!isNum(ms)) return '—'; const s = ms / 1000; return s >= 3600 ? (s/3600).toFixed(1) + ' 小时' : s >= 60 ? (s/60).toFixed(1) + ' 分钟' : s.toFixed(1) + ' 秒'; }
+function llmCard(m) {
+  const card = el('div', 'metric span2');
+  const t = (m && m.totals) || null;
+  card.appendChild(el('h3', null, '大模型 · 累计统计' + (m && m.engine ? '（' + (m.engine.model || '') + '）' : '')));
+  if (!t) { card.appendChild(el('div', 'muted', '无法获取 /llm/metrics（LLM 后端未运行或不可达）')); return card; }
+  const live = m.live || {};
+  const reuse = t.prompt_tokens > 0 ? t.reused / t.prompt_tokens * 100 : null;
+  const acc = t.drafts_offered > 0 ? t.drafts_accepted / t.drafts_offered * 100 : null;
+  const dec = t.decode_ms > 0 ? t.output_tokens / (t.decode_ms / 1000) : null;
+  const pre = t.prompt_ms > 0 ? (t.prompt_tokens - t.reused) / (t.prompt_ms / 1000) : null;
+  const grid = el('div', 'host-grid');
+  const item = (k, v) => { const d = el('div', 'item'); d.appendChild(el('span', null, k)); d.appendChild(el('b', null, v)); grid.appendChild(d); };
+  item('请求数', nf(t.requests));
+  item('输入 token', nf(t.prompt_tokens));
+  item('其中缓存复用', nf(t.reused) + (reuse == null ? '' : `（${reuse.toFixed(1)}%）`));
+  item('输出 token', nf(t.output_tokens));
+  item('平均生成速度', dec == null ? '—' : dec.toFixed(1) + ' tok/s');
+  item('平均预填速度（未命中部分）', pre == null ? '—' : nf(pre) + ' tok/s');
+  item('MTP 草稿接受率', acc == null ? '—' : acc.toFixed(1) + '%');
+  item('累计解码 / 预填耗时', fmtDur(t.decode_ms) + ' / ' + fmtDur(t.prompt_ms));
+  item('统计起点', isNum(t.since) ? new Date(t.since * 1000).toLocaleString() : '—');
+  item('当前状态', live.state ? live.state + (live.queued ? `（排队 ${live.queued}）` : '') + (isNum(live.tok_s) && live.state === 'generating' ? ` · ${live.tok_s.toFixed(0)} tok/s` : '') : '—');
+  card.appendChild(grid);
+  const rq = Array.isArray(m.requests) ? m.requests.slice(0, 5) : [];
+  if (rq.length) {
+    card.appendChild(el('div', 'sub', '最近请求（输入 / 输出 token · 耗时 · 解码速度）'));
+    card.appendChild(kv(rq.map(r => [new Date(r.time * 1000).toLocaleTimeString(),
+      `${nf(r.prompt_tokens)} / ${nf(r.output_tokens)} · ${isNum(r.duration_s) ? r.duration_s.toFixed(1) : '—'}s · ${isNum(r.decode_tok_s) ? r.decode_tok_s.toFixed(0) : '—'} tok/s`])));
+  }
+  return card;
+}
+
 function renderSysinfo() {
   const body = $('sysBody');
   body.replaceChildren();
@@ -642,6 +676,7 @@ function renderSysinfo() {
   if (sysData) {
     const d = sysData;
     const grid = el('div', 'sys-grid');
+    grid.appendChild(llmCard(llmData));
     grid.appendChild(hostCard(d));
     grid.appendChild(cpuCard(d.cpu));
     grid.appendChild(memCard(d.memory));
@@ -684,6 +719,7 @@ function describeSysErr(e) {
   return '请求失败：' + ((e && e.message) || String(e));
 }
 
+let llmData = null;
 async function loadSysinfo() {
   if (sysInFlight) return;
   sysInFlight = true;
@@ -696,6 +732,7 @@ async function loadSysinfo() {
     if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
     const j = await r.json();
     if (!j || typeof j !== 'object' || Array.isArray(j)) throw new Error('响应不是 JSON 对象');
+    try { const lr = await fetch('/llm/metrics', { cache:'no-store', signal: ctrl.signal }); llmData = lr.ok ? await lr.json() : null; } catch (_) { llmData = null; }
     sysData = j; sysErr = null; sysLoadedAt = new Date(); sysState = 'ok';
   } catch (e) {
     sysErr = describeSysErr(e); sysState = 'error';
@@ -729,7 +766,7 @@ $('sysAuto').addEventListener('click', () => setSysAuto(!sysAuto));
 
 (function init() {
   const h = location.hash.slice(1);
-  showTab(TAB_IDS.includes(h) ? h : 'ocr');
+  showTab(TAB_IDS.includes(h) ? h : 'sysinfo');
 })();
 </script>
 <script>document.getElementById('hostBadge').textContent = location.host;</script>
