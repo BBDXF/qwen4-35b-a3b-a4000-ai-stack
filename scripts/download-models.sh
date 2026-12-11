@@ -4,7 +4,8 @@
 # 用法:
 #   scripts/download-models.sh --list                    # 只列出将下载的文件与大小
 #   DEST=/opt/strata/unc scripts/download-models.sh uncensored   # 无审核版（Strata 路线，默认）≈ 43 GB
-#   DEST=/opt/ai-stack/llm/models scripts/download-models.sh llamacpp   # 仅 llama.cpp 用的 AD-IQ3_S 两个分卷 ≈ 31 GB
+#   （llama.cpp 路线已不推荐：速度仅 Strata 的 1/3~1/2。如确需，取消下方 llamacpp 分支的注释：
+#     只需 AD-IQ3_S 两个分卷 ≈ 31 GB，DEST=/opt/ai-stack/llm/models）
 #   DEST=/opt/strata/models_ud scripts/download-models.sh censored      # 官方有审核 UD-IQ3_XXS ≈ 29 GB
 #   scripts/download-models.sh vision                                  # 仅视觉编码 mmproj ≈ 0.9 GB
 #
@@ -37,10 +38,10 @@ UD2="ud2|$UN|UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00002-of-00002.gguf|11520258240
 case "$MODE" in
   --list)       FILES=("$AD1" "$AD2" "$MMP" "$PLE" "$UD1" "$UD2"); LIST_ONLY=1 ;;
   uncensored)   FILES=("$AD1" "$AD2" "$MMP" "$PLE") ;;
-  llamacpp)     FILES=("$AD1" "$AD2") ;;
+  # llamacpp)   FILES=("$AD1" "$AD2") ;;   # 不推荐，默认停用
   censored)     FILES=("$UD1" "$UD2") ;;
   vision)       FILES=("$MMP") ;;
-  *) echo "未知模式: $MODE（uncensored | llamacpp | censored | vision | --list）" >&2; exit 2 ;;
+  *) echo "未知模式: $MODE（uncensored | censored | vision | --list）" >&2; exit 2 ;;
 esac
 LIST_ONLY=${LIST_ONLY:-0}
 
