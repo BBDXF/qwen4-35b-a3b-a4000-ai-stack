@@ -1,0 +1,12 @@
+# 绝不提交：真实 nginx 配置（含 Key）、密钥、模型与构建产物
+stack/gateway/nginx.conf
+*.key
+api_key.txt
+apikey
+.env
+*.gguf
+*.safetensors
+*.part
+models*/
+build/
+__pycache__/

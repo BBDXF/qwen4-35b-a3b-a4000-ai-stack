@@ -1,0 +1,13 @@
+[Unit]
+Description=AI gateway system info (CPU/mem/GPU/temps JSON)
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/ai-stack/sysinfo/sysinfo.py
+Restart=always
+RestartSec=3
+User=root
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

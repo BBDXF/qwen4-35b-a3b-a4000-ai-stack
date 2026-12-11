@@ -1,0 +1,89 @@
+name: ai-stack
+
+services:
+  # ---------- 统一 Web 入口 ----------
+  gateway:
+    image: docker.io/library/nginx:1.27-alpine
+    container_name: ai-gateway
+    # 端口段 9100+，避开常用的 8080 等低位端口
+    ports:
+      - "9100:80"
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./gateway/html:/usr/share/nginx/html:ro
+    depends_on:
+      - paddleocr
+      - funasr
+      - libretranslate
+      - llm
+    restart: unless-stopped
+    mem_limit: 256m
+
+  # ---------- OCR: PaddleOCR (PP-OCRv5) ----------
+  paddleocr:
+    image: localhost/ai-stack_paddleocr
+    build: ./paddleocr
+    container_name: ai-paddleocr
+    ports:
+      - "9101:9101"
+    volumes:
+      - paddleocr_models:/root/.paddleocr
+    restart: unless-stopped
+    mem_limit: 6g
+
+  # ---------- ASR: FunASR (SenseVoiceSmall) ----------
+  funasr:
+    image: localhost/ai-stack_funasr
+    build: ./funasr
+    container_name: ai-funasr
+    ports:
+      - "9102:9102"
+    volumes:
+      - funasr_models:/models
+    restart: unless-stopped
+    mem_limit: 6g
+
+  # ---------- 翻译: LibreTranslate (Argos/OPUS-MT) ----------
+  libretranslate:
+    image: localhost/ai-stack_libretranslate
+    build: ./libretranslate
+    container_name: ai-libretranslate
+    ports:
+      - "9103:5000"
+    volumes:
+      # 容器以 root 运行，模型落在 /root/.local（挂错则重建容器会重新下载）
+      - lt_languages:/root/.local
+    environment:
+      - LT_LOAD_ONLY=en,zh,ja
+      - LT_THREADS=2
+      - LT_HOST=0.0.0.0
+      - LT_PORT=5000
+      - LT_URL_LENGTH_LIMIT=5000
+    restart: unless-stopped
+    mem_limit: 4g
+
+  # ---------- LLM: Qwen4-35B-A3B (llama.cpp CUDA, 设备直通) ----------
+  llm:
+    image: localhost/ai-stack_llm
+    build: ./llm
+    container_name: ai-llm
+    # GPU 直通：不走 nvidia-container-toolkit/CDI（podman 4.9.3 不认 0.7.0 spec），
+    # 直接挂 /dev/nvidia* + 宿主驱动库（entrypoint 里软链到容器 lib 目录）
+    devices:
+      - /dev/nvidia0:/dev/nvidia0
+      - /dev/nvidiactl:/dev/nvidiactl
+      - /dev/nvidia-uvm:/dev/nvidia-uvm
+      - /dev/nvidia-modeset:/dev/nvidia-modeset
+    ports:
+      - "9104:9104"
+    volumes:
+      - /opt/nvidia-host-libs:/host-libs:ro
+      - /opt/ai-stack/llm:/llm
+    restart: unless-stopped
+    # 权重大头在显存；RAM 留 mmap/页缓存与 CPU offload 回退余量
+    mem_limit: 16g
+
+volumes:
+  paddleocr_models:
+  funasr_models:
+  lt_languages:

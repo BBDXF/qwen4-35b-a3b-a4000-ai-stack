@@ -1,0 +1,5 @@
+# build context 只要解压后的 llama 二进制目录；排除 tar 包与模型
+models/
+build/*.tar.gz
+build/cudart-extract/
+build/_x/

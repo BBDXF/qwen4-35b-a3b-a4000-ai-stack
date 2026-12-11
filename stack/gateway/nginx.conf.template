@@ -1,0 +1,116 @@
+worker_processes auto;
+
+events {
+    worker_connections 1024;
+}
+
+http {
+    include       /etc/nginx/mime.types;
+    default_type  application/octet-stream;
+    sendfile      on;
+    keepalive_timeout 65;
+    client_max_body_size 50m;
+
+    # 后端超时：OCR/ASR 首次冷启动较慢
+    proxy_connect_timeout 30s;
+    proxy_send_timeout    300s;
+    proxy_read_timeout    300s;
+
+    map_hash_bucket_size 256;
+    # 网关鉴权：Bearer <key>（OpenAI 兼容客户端）或 Basic admin:<key>（浏览器）
+    map $http_authorization $auth_ok {
+        default 0;
+        "Bearer __GATEWAY_KEY__" 1;
+        "Basic __GATEWAY_KEY_BASIC_B64__" 1;
+    }
+
+    server {
+        listen 80;
+        server_name _;
+
+        if ($auth_ok = 0) {
+            return 401;
+        }
+        error_page 401 @unauth;
+        location @unauth {
+            add_header WWW-Authenticate 'Basic realm="AI Stack"' always;
+            default_type text/plain;
+            return 401 "unauthorized\n";
+        }
+
+        root /usr/share/nginx/html;
+        index index.html;
+
+        # --- OCR ---
+        location /ocr/ {
+            proxy_pass http://paddleocr:9101/;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+        }
+
+        # --- ASR ---
+        location /asr/ {
+            proxy_pass http://funasr:9102/;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+        }
+
+        # --- 翻译 ---
+        location /translate {
+            proxy_pass http://libretranslate:5000/translate;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+        }
+        location /languages {
+            proxy_pass http://libretranslate:5000/languages;
+            proxy_set_header Host $host;
+        }
+
+        # --- LLM (Strata，OpenAI 兼容；回滚见 /opt/strata/nginx.conf.llama.bak) ---
+        location /llm/ {
+            proxy_pass http://__HOST_IP__:9105/;
+            proxy_set_header Authorization "Bearer __STRATA_KEY__";  # Strata API key (见 /opt/strata/apikey)
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_buffering off;
+            # 统一对外模型名：后端无论换哪个 Qwen4 变体，响应里都叫 qwen4-35b-a3b（新变体在此加一行）
+            proxy_set_header Accept-Encoding "";
+            sub_filter_types application/json text/event-stream;
+            sub_filter_once off;
+            sub_filter 'qwen4-35b-a3b-ad-uncensored-iq3_s' 'qwen4-35b-a3b';
+            sub_filter 'qwen4-35b-a3b-ud-iq3_xxs' 'qwen4-35b-a3b';           # SSE 流式响应
+            proxy_read_timeout 600s;       # 长回复
+        }
+
+        # OpenAI 兼容别名：base_url 可直接用 http://HOST:9100/v1
+        location /v1/ {
+            proxy_pass http://__HOST_IP__:9105/v1/;
+            proxy_set_header Authorization "Bearer __STRATA_KEY__";  # Strata API key (见 /opt/strata/apikey)
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_buffering off;
+            # 统一对外模型名：后端无论换哪个 Qwen4 变体，响应里都叫 qwen4-35b-a3b（新变体在此加一行）
+            proxy_set_header Accept-Encoding "";
+            sub_filter_types application/json text/event-stream;
+            sub_filter_once off;
+            sub_filter 'qwen4-35b-a3b-ad-uncensored-iq3_s' 'qwen4-35b-a3b';
+            sub_filter 'qwen4-35b-a3b-ud-iq3_xxs' 'qwen4-35b-a3b';           # SSE 流式响应
+            proxy_read_timeout 600s;       # 长回复
+        }
+
+        # --- 系统信息（宿主 ai-sysinfo 服务，CPU/内存/GPU/温度）---
+        location = /sysinfo {
+            proxy_pass http://__HOST_IP__:9107/sysinfo;
+            proxy_set_header X-Sysinfo-Key "__SYSINFO_KEY__";
+            proxy_set_header Host $host;
+            proxy_read_timeout 15s;
+            add_header Cache-Control "no-store" always;
+        }
+
+        location / {
+            try_files $uri $uri/ /index.html;
+        }
+    }
+}
