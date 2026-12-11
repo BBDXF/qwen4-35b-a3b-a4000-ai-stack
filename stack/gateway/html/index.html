@@ -630,6 +630,7 @@ function diskCard(disks) {
 }
 
 const nf = n => isNum(n) ? Math.round(n).toLocaleString('en-US') : '—';
+const fmtM = n => isNum(n) ? (n / 1e6).toFixed(3) + ' M' : '—';
 function fmtDur(ms) { if (!isNum(ms)) return '—'; const s = ms / 1000; return s >= 3600 ? (s/3600).toFixed(1) + ' 小时' : s >= 60 ? (s/60).toFixed(1) + ' 分钟' : s.toFixed(1) + ' 秒'; }
 function llmCard(m) {
   const card = el('div', 'metric span2');
@@ -644,9 +645,9 @@ function llmCard(m) {
   const grid = el('div', 'host-grid');
   const item = (k, v) => { const d = el('div', 'item'); d.appendChild(el('span', null, k)); d.appendChild(el('b', null, v)); grid.appendChild(d); };
   item('请求数', nf(t.requests));
-  item('输入 token', nf(t.prompt_tokens));
-  item('其中缓存复用', nf(t.reused) + (reuse == null ? '' : `（${reuse.toFixed(1)}%）`));
-  item('输出 token', nf(t.output_tokens));
+  item('输入 token', fmtM(t.prompt_tokens));
+  item('其中缓存复用', fmtM(t.reused) + (reuse == null ? '' : `（${reuse.toFixed(1)}%）`));
+  item('输出 token', fmtM(t.output_tokens));
   item('平均生成速度', dec == null ? '—' : dec.toFixed(1) + ' tok/s');
   item('平均预填速度（未命中部分）', pre == null ? '—' : nf(pre) + ' tok/s');
   item('MTP 草稿接受率', acc == null ? '—' : acc.toFixed(1) + '%');
