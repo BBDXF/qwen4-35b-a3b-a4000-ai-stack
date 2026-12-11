@@ -8,7 +8,8 @@
 #   ./deploy.sh verify         # 端到端验证（OCR/ASR/翻译）
 #   ./deploy.sh logs [svc]     # 查看日志
 #   ./deploy.sh down           # 停止
-# 环境变量: HOST / TARGET_USER / SSHPASS 可覆盖
+# 环境变量: HOST / TARGET_USER / SSHPASS 必填
+#           WITH_LLAMACPP=1  额外准备 llama.cpp（二进制 + ~31GB 模型 + GPU 库）；默认不做，LLM 走 Strata（见 strata/）
 # =============================================================
 set -euo pipefail
 
@@ -44,6 +45,7 @@ EOF
   echo "==> 构建并启动（rootful podman-compose，首次约 10-20 分钟，含模型预热）"
   run_root <<EOF
 set -e
+if [ "${WITH_LLAMACPP:-0}" = 1 ]; then
 cd ${STACK_DIR_REMOTE}/llm
 # 准备 llama.cpp 二进制（b13070 CUDA 官方包，构建 context 需要 build/llama-b13070/）
 if [ ! -d build/llama-b13070 ]; then
@@ -88,6 +90,7 @@ if [ ! -f .dl_done ]; then
     echo $! > /tmp/llm_dl.pid
     echo "    模型下载已启动（后台 pid $(cat /tmp/llm_dl.pid)，日志 /var/log/llm_dl.log）"
   fi
+fi
 fi
 cd ${STACK_DIR_REMOTE}
 podman-compose build 2>&1 | tail -40 || podman-compose up -d --build
@@ -148,7 +151,7 @@ code=$(curl -s -m 120 -o /tmp/asr_res.json -w "%{http_code}" -F "audio=@/tmp/asr
 echo "  HTTP $code -> $(head -c 300 /tmp/asr_res.json)"
 REMOTE
 
-  echo "==> 5. LLM (模型未下完时会提示等待)"
+  echo "==> 5. LLM（走网关当前 LLM 后端；后端未启动时会 FAIL）"
   if out=$(curl -fsS -m 600 -H "Authorization: Bearer ${AI_GW_KEY:-}" -X POST "http://${HOST}:9100/llm/v1/chat/completions" \
       -H 'Content-Type: application/json' \
       -d '{"model":"qwen4-35b-a3b","messages":[{"role":"user","content":"你好，请用一句话介绍你自己"}],"max_tokens":100}'); then

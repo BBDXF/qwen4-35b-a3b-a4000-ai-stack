@@ -40,7 +40,7 @@ Web 页面（`/`）：OCR / ASR / 翻译 / 大模型对话 / **系统信息** �
 
 | 路径 | 内容 |
 |---|---|
-| `stack/` | podman-compose 编排：网关、OCR、ASR、翻译、llama.cpp（`llm/`）、`sysinfo/`，以及一键部署脚本 `deploy.sh` |
+| `stack/` | podman-compose 编排：网关、OCR、ASR、翻译、（llama.cpp 服务在 compose 中默认注释，`llm/` 保留作对照）、`sysinfo/`，以及一键部署脚本 `deploy.sh` |
 | `strata/` | Strata 运行时脚本：GPU 直通参数、无审核版启动/准备脚本、基准测试脚本、功耗限制 unit |
 | `scripts/` | `download-models.sh`：模型下载（断点续传、字节数校验）；`render-gateway-conf.sh`：渲染含密钥的 nginx.conf（密钥不入库） |
 | `docs/BENCHMARKS.md` | **上下文大小 / token 速度 / 硬件占用**的全部实测数据 |

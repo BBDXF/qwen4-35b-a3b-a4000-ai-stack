@@ -15,7 +15,7 @@ services:
       - paddleocr
       - funasr
       - libretranslate
-      - llm
+      # - llm   # 使用 llama.cpp 时一并取消注释
     restart: unless-stopped
     mem_limit: 256m
 
@@ -62,26 +62,30 @@ services:
     restart: unless-stopped
     mem_limit: 4g
 
-  # ---------- LLM: Qwen4-35B-A3B (llama.cpp CUDA, 设备直通) ----------
-  llm:
-    image: localhost/ai-stack_llm
-    build: ./llm
-    container_name: ai-llm
-    # GPU 直通：不走 nvidia-container-toolkit/CDI（podman 4.9.3 不认 0.7.0 spec），
-    # 直接挂 /dev/nvidia* + 宿主驱动库（entrypoint 里软链到容器 lib 目录）
-    devices:
-      - /dev/nvidia0:/dev/nvidia0
-      - /dev/nvidiactl:/dev/nvidiactl
-      - /dev/nvidia-uvm:/dev/nvidia-uvm
-      - /dev/nvidia-modeset:/dev/nvidia-modeset
-    ports:
-      - "9104:9104"
-    volumes:
-      - /opt/nvidia-host-libs:/host-libs:ro
-      - /opt/ai-stack/llm:/llm
-    restart: unless-stopped
-    # 权重大头在显存；RAM 留 mmap/页缓存与 CPU offload 回退余量
-    mem_limit: 16g
+  # ---------- LLM（llama.cpp，默认停用，不推荐）----------
+  # 默认 LLM 后端是 Strata（容器 strata-unc，:9105），见 strata/run_uncensored.sh。
+  # llama.cpp 与 Strata 共用一块 GPU、互斥；compose 若同时启动它会抢占显存。
+  # 仅在需要对照/回滚时：取消下方整块注释 + 上面网关 depends_on 里的 `- llm`，
+  # 并用 WITH_LLAMACPP=1 ./deploy.sh up 以准备 llama.cpp 二进制与模型。
+  # llm:
+  #   image: localhost/ai-stack_llm
+  #   build: ./llm
+  #   container_name: ai-llm
+  #   # GPU 直通：不走 nvidia-container-toolkit/CDI（podman 4.9.3 不认 0.7.0 spec），
+  #   # 直接挂 /dev/nvidia* + 宿主驱动库（entrypoint 里软链到容器 lib 目录）
+  #   devices:
+  #     - /dev/nvidia0:/dev/nvidia0
+  #     - /dev/nvidiactl:/dev/nvidiactl
+  #     - /dev/nvidia-uvm:/dev/nvidia-uvm
+  #     - /dev/nvidia-modeset:/dev/nvidia-modeset
+  #   ports:
+  #     - "9104:9104"
+  #   volumes:
+  #     - /opt/nvidia-host-libs:/host-libs:ro
+  #     - /opt/ai-stack/llm:/llm
+  #   restart: unless-stopped
+  #   # 权重大头在显存；RAM 留 mmap/页缓存与 CPU offload 回退余量
+  #   mem_limit: 16g
 
 volumes:
   paddleocr_models:
